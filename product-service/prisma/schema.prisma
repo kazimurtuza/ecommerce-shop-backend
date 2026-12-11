@@ -14,7 +14,7 @@ model Category {
   slug        String     @unique
   description String     @default("")
   image       String     @default("")
-  /// 1 = ACTIVE, 2 = INACTIVE, 3 = DRAFT
+  /// 0 = INACTIVE, 1 = ACTIVE
   status      Int        @default(1)
   sort_order  Int        @default(0)
   created_at  DateTime   @default(now())
@@ -22,6 +22,7 @@ model Category {
   deleted_at  DateTime?
   parent      Category?  @relation("CategoryTree", fields: [parent_id], references: [id], onDelete: SetNull)
   children    Category[] @relation("CategoryTree")
+  products    Product[]
 
   @@index([parent_id])
   @@map("categories")
@@ -32,8 +33,10 @@ model Attribute {
   name       String
   slug       String           @unique
   input_type String           @default("select")
+  affects_image Boolean       @default(false)
   deleted_at DateTime?
   values     AttributeValue[]
+  variant_values ProductVariantAttributeValue[]
 
   @@map("attributes")
 }
@@ -45,6 +48,7 @@ model AttributeValue {
   metadata     Json?
   deleted_at   DateTime?
   attribute    Attribute @relation(fields: [attribute_id], references: [id], onDelete: Cascade)
+  variant_values ProductVariantAttributeValue[]
 
   @@index([attribute_id])
   @@map("attribute_values")
@@ -61,6 +65,133 @@ model Brand {
   created_at  DateTime   @default(now())
   updated_at  DateTime   @updatedAt
   deleted_at  DateTime?
+  products    Product[]
 
   @@map("brands")
+}
+
+model Product {
+  id          String           @id @default(uuid()) @db.Uuid
+  name        String
+  slug        String           @unique
+  description String           @default("")
+  category_id String           @db.Uuid
+  brand_id    String?          @db.Uuid
+  /// 1 = ACTIVE, 2 = INACTIVE, 3 = DRAFT
+  status      Int              @default(1)
+  created_at  DateTime         @default(now())
+  updated_at  DateTime         @updatedAt
+  category    Category         @relation(fields: [category_id], references: [id], onDelete: Restrict)
+  brand       Brand?            @relation(fields: [brand_id], references: [id], onDelete: Restrict)
+  variants    ProductVariant[]
+  image_groups ProductImageGroup[]
+  section_items SectionItem[]
+
+  @@index([category_id])
+  @@index([brand_id])
+  @@index([status])
+  @@map("products")
+}
+
+model ProductImageGroup {
+  id         String         @id @default(uuid()) @db.Uuid
+  product_id String         @db.Uuid
+  name       String
+  group_key  String
+  is_default Boolean        @default(false)
+  created_at DateTime       @default(now())
+  updated_at DateTime       @updatedAt
+  product    Product        @relation(fields: [product_id], references: [id], onDelete: Cascade)
+  images     ProductImage[]
+  variants   ProductVariant[]
+
+  @@unique([product_id, group_key])
+  @@index([product_id])
+  @@map("product_image_groups")
+}
+
+model ProductImage {
+  id                String           @id @default(uuid()) @db.Uuid
+  image_group_id    String           @db.Uuid
+  storage_path      String
+  original_filename String
+  is_primary        Boolean          @default(false)
+  sort_order        Int              @default(0)
+  processing_status String           @default("pending")
+  created_at        DateTime         @default(now())
+  updated_at        DateTime         @updatedAt
+  image_group       ProductImageGroup @relation(fields: [image_group_id], references: [id], onDelete: Cascade)
+
+  @@index([image_group_id, sort_order])
+  @@map("product_images")
+}
+
+model HomeSection {
+  id          String        @id @default(uuid()) @db.Uuid
+  title       String        @db.VarChar(255)
+  layout_type String        @db.VarChar(50)
+  source_type String        @db.VarChar(30)
+  source_id   String?       @db.Uuid
+  item_limit  Int           @default(10)
+  sort_order  Int           @default(0)
+  is_active   Boolean       @default(true)
+  created_at  DateTime      @default(now())
+  updated_at  DateTime      @updatedAt
+  items       SectionItem[]
+
+  @@index([is_active, sort_order])
+  @@map("home_sections")
+}
+
+model SectionItem {
+  id         String      @id @default(uuid()) @db.Uuid
+  section_id String      @db.Uuid
+  product_id String      @db.Uuid
+  sort_order Int         @default(0)
+  section    HomeSection @relation(fields: [section_id], references: [id], onDelete: Cascade)
+  product    Product     @relation(fields: [product_id], references: [id], onDelete: Cascade)
+
+  @@unique([section_id, product_id], map: "section_items_section_product_key")
+  @@index([section_id, sort_order])
+  @@index([product_id])
+  @@map("section_items")
+}
+
+model ProductVariant {
+  id               String   @id @default(uuid()) @db.Uuid
+  product_id       String   @db.Uuid
+  image_group_id   String?  @db.Uuid
+  sku              String
+  barcode          String   @default("")
+  price            Decimal  @db.Decimal(12, 2)
+  sale_price       Decimal  @default(0) @db.Decimal(12, 2)
+  cost_price       Decimal  @default(0) @db.Decimal(12, 2)
+  img_link         String   @default("")
+  discount_amount  Decimal  @default(0) @db.Decimal(12, 2)
+  is_default       Boolean  @default(false)
+  created_at       DateTime @default(now())
+  updated_at       DateTime @updatedAt
+  product          Product  @relation(fields: [product_id], references: [id], onDelete: Cascade)
+  image_group      ProductImageGroup? @relation(fields: [image_group_id], references: [id], onDelete: SetNull)
+  attribute_values ProductVariantAttributeValue[]
+
+  @@index([product_id])
+  @@index([image_group_id])
+  @@index([sku])
+  @@map("product_variants")
+}
+
+model ProductVariantAttributeValue {
+  id                 String         @id @default(uuid()) @db.Uuid
+  variant_id         String         @db.Uuid
+  attribute_id       String         @db.Uuid
+  attribute_value_id String         @db.Uuid
+  variant            ProductVariant @relation(fields: [variant_id], references: [id], onDelete: Cascade)
+  attribute          Attribute      @relation(fields: [attribute_id], references: [id], onDelete: Cascade)
+  attribute_value    AttributeValue @relation(fields: [attribute_value_id], references: [id], onDelete: Cascade)
+
+  @@index([variant_id])
+  @@index([attribute_id])
+  @@index([attribute_value_id])
+  @@map("variant_attribute_values")
 }

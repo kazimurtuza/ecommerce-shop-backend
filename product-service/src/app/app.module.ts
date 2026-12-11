@@ -4,6 +4,8 @@ import { PrismaModule } from './prisma/prisma.module';
 import { AttributesModule } from './attributes/attributes.module';
 import { AttributeValuesModule } from './attribute-values/attribute-values.module';
 import { BrandsModule } from './brands/brands.module';
+import { ProductsModule } from './products/products.module';
+import { HomeSectionsModule } from './home-sections/home-sections.module';
 
 @Module({
   imports: [
@@ -12,6 +14,8 @@ import { BrandsModule } from './brands/brands.module';
     AttributesModule,
     AttributeValuesModule,
     BrandsModule,
+    ProductsModule,
+    HomeSectionsModule,
   ],
   controllers: [],
   providers: [],

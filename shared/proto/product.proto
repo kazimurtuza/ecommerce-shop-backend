@@ -6,6 +6,8 @@ package product;
 // ==================== SERVICE ====================
 
 service ProductService {
+  rpc UploadProductImage (UploadProductImageRequest) returns (UploadProductImageResponse);
+  rpc RemoveCloudinaryImage (RemoveCloudinaryImageRequest) returns (RemoveCloudinaryImageResponse);
   rpc CreateProduct (CreateProductRequest) returns (ProductResponse);
   rpc GetProductById (GetProductByIdRequest) returns (ProductResponse);
   rpc GetAllProducts (GetAllProductsRequest) returns (ProductListResponse);
@@ -42,7 +44,28 @@ service ProductService {
   rpc GetProductImages (GetProductImagesRequest) returns (ProductImageListResponse);
   rpc UpdateProductImage (UpdateProductImageRequest) returns (ProductImageResponse);
   rpc DeleteProductImage (DeleteProductImageRequest) returns (DeleteResponse);
+
+  rpc CreateHomeSection (CreateHomeSectionRequest) returns (HomeSectionResponse);
+  rpc GetHomeSections (GetHomeSectionsRequest) returns (HomeSectionListResponse);
+  rpc UpdateHomeSection (UpdateHomeSectionRequest) returns (HomeSectionResponse);
+  rpc DeleteHomeSection (DeleteHomeSectionRequest) returns (DeleteResponse);
 }
+
+message UploadProductImageRequest {
+  string filename = 1;
+  string mimetype = 2;
+  bytes content = 3;
+}
+
+message UploadProductImageResponse {
+  string secure_url = 1;
+  string public_id = 2;
+  string format = 3;
+  int32 bytes = 4;
+}
+
+message RemoveCloudinaryImageRequest { string public_id = 1; }
+message RemoveCloudinaryImageResponse { bool success = 1; }
 
 // ==================== ENUMS ====================
 
@@ -65,6 +88,8 @@ message Product {
   repeated ProductVariant variants = 8;
   string created_at = 9;
   string updated_at = 10;
+  optional string category_name = 11;
+  repeated ProductImageGroup image_groups = 12;
 }
 
 message CreateProductRequest {
@@ -75,6 +100,7 @@ message CreateProductRequest {
   string brand_id = 5;
   ProductStatus status = 6;
   repeated ProductVariantInput variants = 7;
+  repeated ProductImageGroupInput image_groups = 8;
 }
 
 message GetProductByIdRequest {
@@ -140,6 +166,7 @@ message ProductVariant {
   repeated VariantAttribute attributes = 12;
   string created_at = 13;
   string updated_at = 14;
+  string image_group_id = 15;
 }
 
 message VariantAttribute {
@@ -161,6 +188,45 @@ message ProductVariantInput {
   string discount_amount = 7;
   bool is_default = 8;
   repeated VariantAttributeInput attributes = 9;
+  optional string image_group_key = 10;
+}
+
+message ProductImageGroup {
+  string id = 1;
+  string product_id = 2;
+  string name = 3;
+  string group_key = 4;
+  bool is_default = 5;
+  repeated ProductImageItem images = 6;
+  string created_at = 7;
+  string updated_at = 8;
+}
+
+message ProductImageItem {
+  string id = 1;
+  string image_group_id = 2;
+  string storage_path = 3;
+  string original_filename = 4;
+  bool is_primary = 5;
+  int32 sort_order = 6;
+  string processing_status = 7;
+  string created_at = 8;
+  string updated_at = 9;
+}
+
+message ProductImageGroupInput {
+  string name = 1;
+  string group_key = 2;
+  bool is_default = 3;
+  repeated ProductImageInput images = 4;
+}
+
+message ProductImageInput {
+  string storage_path = 1;
+  string original_filename = 2;
+  bool is_primary = 3;
+  int32 sort_order = 4;
+  string processing_status = 5;
 }
 
 message CreateProductVariantRequest {
@@ -214,6 +280,7 @@ message UpdateProductVariantRequest {
   optional string discount_amount = 8;
   optional bool is_default = 9;
   repeated VariantAttributeInput attributes = 10;
+  optional string image_group_id = 11;
 }
 
 message DeleteProductVariantRequest {
@@ -309,7 +376,7 @@ message Attribute {
   string slug = 4;
   string input_type = 5;
 }
-message AttributeValue { string id = 1; string attribute_id = 2; string value = 3; }
+message AttributeValue { string id = 1; string attribute_id = 2; string value = 3; optional string metadata_json = 4; }
 message CreateAttributeRequest {
   string name = 1;
   reserved 2;
@@ -324,8 +391,8 @@ message UpdateAttributeRequest {
   optional string input_type = 4;
 }
 message DeleteAttributeRequest { string id = 1; }
-message CreateAttributeValueRequest { string attribute_id = 1; string value = 2; }
-message UpdateAttributeValueRequest { string id = 1; optional string value = 2; }
+message CreateAttributeValueRequest { string attribute_id = 1; string value = 2; optional string metadata_json = 3; }
+message UpdateAttributeValueRequest { string id = 1; optional string value = 2; optional string metadata_json = 3; }
 message DeleteAttributeValueRequest { string id = 1; }
 message AttributeResponse { bool success = 1; string message = 2; Attribute attribute = 3; }
 message AttributeListResponse { bool success = 1; repeated Attribute attributes = 2; }
@@ -364,6 +431,54 @@ message ProductImageResponse { bool success = 1; string message = 2; ProductImag
 message ProductImageListResponse { bool success = 1; repeated ProductImage images = 2; }
 
 message DeleteResponse { bool success = 1; string message = 2; }
+
+message HomeSectionItem {
+  string id = 1;
+  string section_id = 2;
+  string product_id = 3;
+  int32 sort_order = 4;
+  Product product = 5;
+}
+message HomeSection {
+  string id = 1;
+  string title = 2;
+  string layout_type = 3;
+  string source_type = 4;
+  optional string source_id = 5;
+  int32 item_limit = 6;
+  int32 sort_order = 7;
+  bool is_active = 8;
+  string created_at = 9;
+  string updated_at = 10;
+  repeated HomeSectionItem items = 11;
+}
+message HomeSectionItemInput { string product_id = 1; int32 sort_order = 2; }
+message CreateHomeSectionRequest {
+  string title = 1;
+  string layout_type = 2;
+  string source_type = 3;
+  optional string source_id = 4;
+  int32 item_limit = 5;
+  int32 sort_order = 6;
+  bool is_active = 7;
+  repeated HomeSectionItemInput items = 8;
+}
+message GetHomeSectionsRequest { bool active_only = 1; }
+message UpdateHomeSectionRequest {
+  string id = 1;
+  optional string title = 2;
+  optional string layout_type = 3;
+  optional string source_type = 4;
+  optional string source_id = 5;
+  optional int32 item_limit = 6;
+  optional int32 sort_order = 7;
+  optional bool is_active = 8;
+  repeated HomeSectionItemInput items = 9;
+  bool replace_items = 10;
+}
+message DeleteHomeSectionRequest { string id = 1; }
+message HomeSectionResponse { bool success = 1; string message = 2; HomeSection section = 3; }
+message HomeSectionListResponse { bool success = 1; repeated HomeSection sections = 2; }
 
 // ==================== EMPTY ====================
 

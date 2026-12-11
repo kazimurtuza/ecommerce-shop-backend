@@ -16,6 +16,27 @@ export enum ProductStatus {
   UNRECOGNIZED = -1,
 }
 
+export interface UploadProductImageRequest {
+  filename: string;
+  mimetype: string;
+  content: Uint8Array;
+}
+
+export interface UploadProductImageResponse {
+  secureUrl: string;
+  publicId: string;
+  format: string;
+  bytes: number;
+}
+
+export interface RemoveCloudinaryImageRequest {
+  publicId: string;
+}
+
+export interface RemoveCloudinaryImageResponse {
+  success: boolean;
+}
+
 /** ==================== PRODUCT ==================== */
 export interface Product {
   id: string;
@@ -28,6 +49,8 @@ export interface Product {
   variants: ProductVariant[];
   createdAt: string;
   updatedAt: string;
+  categoryName?: string | undefined;
+  imageGroups: ProductImageGroup[];
 }
 
 export interface CreateProductRequest {
@@ -38,6 +61,7 @@ export interface CreateProductRequest {
   brandId: string;
   status: ProductStatus;
   variants: ProductVariantInput[];
+  imageGroups: ProductImageGroupInput[];
 }
 
 export interface GetProductByIdRequest {
@@ -101,6 +125,7 @@ export interface ProductVariant {
   attributes: VariantAttribute[];
   createdAt: string;
   updatedAt: string;
+  imageGroupId: string;
 }
 
 export interface VariantAttribute {
@@ -122,6 +147,45 @@ export interface ProductVariantInput {
   discountAmount: string;
   isDefault: boolean;
   attributes: VariantAttributeInput[];
+  imageGroupKey?: string | undefined;
+}
+
+export interface ProductImageGroup {
+  id: string;
+  productId: string;
+  name: string;
+  groupKey: string;
+  isDefault: boolean;
+  images: ProductImageItem[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ProductImageItem {
+  id: string;
+  imageGroupId: string;
+  storagePath: string;
+  originalFilename: string;
+  isPrimary: boolean;
+  sortOrder: number;
+  processingStatus: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ProductImageGroupInput {
+  name: string;
+  groupKey: string;
+  isDefault: boolean;
+  images: ProductImageInput[];
+}
+
+export interface ProductImageInput {
+  storagePath: string;
+  originalFilename: string;
+  isPrimary: boolean;
+  sortOrder: number;
+  processingStatus: string;
 }
 
 export interface CreateProductVariantRequest {
@@ -175,6 +239,7 @@ export interface UpdateProductVariantRequest {
   discountAmount?: string | undefined;
   isDefault?: boolean | undefined;
   attributes: VariantAttributeInput[];
+  imageGroupId?: string | undefined;
 }
 
 export interface DeleteProductVariantRequest {
@@ -317,6 +382,7 @@ export interface AttributeValue {
   id: string;
   attributeId: string;
   value: string;
+  metadataJson?: string | undefined;
 }
 
 export interface CreateAttributeRequest {
@@ -337,11 +403,13 @@ export interface DeleteAttributeRequest {
 export interface CreateAttributeValueRequest {
   attributeId: string;
   value: string;
+  metadataJson?: string | undefined;
 }
 
 export interface UpdateAttributeValueRequest {
   id: string;
   value?: string | undefined;
+  metadataJson?: string | undefined;
 }
 
 export interface DeleteAttributeValueRequest {
@@ -420,10 +488,84 @@ export interface DeleteResponse {
   message: string;
 }
 
+export interface HomeSectionItem {
+  id: string;
+  sectionId: string;
+  productId: string;
+  sortOrder: number;
+  product: Product | undefined;
+}
+
+export interface HomeSection {
+  id: string;
+  title: string;
+  layoutType: string;
+  sourceType: string;
+  sourceId?: string | undefined;
+  itemLimit: number;
+  sortOrder: number;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+  items: HomeSectionItem[];
+}
+
+export interface HomeSectionItemInput {
+  productId: string;
+  sortOrder: number;
+}
+
+export interface CreateHomeSectionRequest {
+  title: string;
+  layoutType: string;
+  sourceType: string;
+  sourceId?: string | undefined;
+  itemLimit: number;
+  sortOrder: number;
+  isActive: boolean;
+  items: HomeSectionItemInput[];
+}
+
+export interface GetHomeSectionsRequest {
+  activeOnly: boolean;
+}
+
+export interface UpdateHomeSectionRequest {
+  id: string;
+  title?: string | undefined;
+  layoutType?: string | undefined;
+  sourceType?: string | undefined;
+  sourceId?: string | undefined;
+  itemLimit?: number | undefined;
+  sortOrder?: number | undefined;
+  isActive?: boolean | undefined;
+  items: HomeSectionItemInput[];
+  replaceItems: boolean;
+}
+
+export interface DeleteHomeSectionRequest {
+  id: string;
+}
+
+export interface HomeSectionResponse {
+  success: boolean;
+  message: string;
+  section: HomeSection | undefined;
+}
+
+export interface HomeSectionListResponse {
+  success: boolean;
+  sections: HomeSection[];
+}
+
 export interface Empty {
 }
 
 export interface ProductServiceClient {
+  uploadProductImage(request: UploadProductImageRequest): Observable<UploadProductImageResponse>;
+
+  removeCloudinaryImage(request: RemoveCloudinaryImageRequest): Observable<RemoveCloudinaryImageResponse>;
+
   createProduct(request: CreateProductRequest): Observable<ProductResponse>;
 
   getProductById(request: GetProductByIdRequest): Observable<ProductResponse>;
@@ -485,9 +627,25 @@ export interface ProductServiceClient {
   updateProductImage(request: UpdateProductImageRequest): Observable<ProductImageResponse>;
 
   deleteProductImage(request: DeleteProductImageRequest): Observable<DeleteResponse>;
+
+  createHomeSection(request: CreateHomeSectionRequest): Observable<HomeSectionResponse>;
+
+  getHomeSections(request: GetHomeSectionsRequest): Observable<HomeSectionListResponse>;
+
+  updateHomeSection(request: UpdateHomeSectionRequest): Observable<HomeSectionResponse>;
+
+  deleteHomeSection(request: DeleteHomeSectionRequest): Observable<DeleteResponse>;
 }
 
 export interface ProductServiceController {
+  uploadProductImage(
+    request: UploadProductImageRequest,
+  ): Promise<UploadProductImageResponse> | Observable<UploadProductImageResponse> | UploadProductImageResponse;
+
+  removeCloudinaryImage(
+    request: RemoveCloudinaryImageRequest,
+  ): Promise<RemoveCloudinaryImageResponse> | Observable<RemoveCloudinaryImageResponse> | RemoveCloudinaryImageResponse;
+
   createProduct(
     request: CreateProductRequest,
   ): Promise<ProductResponse> | Observable<ProductResponse> | ProductResponse;
@@ -601,11 +759,29 @@ export interface ProductServiceController {
   deleteProductImage(
     request: DeleteProductImageRequest,
   ): Promise<DeleteResponse> | Observable<DeleteResponse> | DeleteResponse;
+
+  createHomeSection(
+    request: CreateHomeSectionRequest,
+  ): Promise<HomeSectionResponse> | Observable<HomeSectionResponse> | HomeSectionResponse;
+
+  getHomeSections(
+    request: GetHomeSectionsRequest,
+  ): Promise<HomeSectionListResponse> | Observable<HomeSectionListResponse> | HomeSectionListResponse;
+
+  updateHomeSection(
+    request: UpdateHomeSectionRequest,
+  ): Promise<HomeSectionResponse> | Observable<HomeSectionResponse> | HomeSectionResponse;
+
+  deleteHomeSection(
+    request: DeleteHomeSectionRequest,
+  ): Promise<DeleteResponse> | Observable<DeleteResponse> | DeleteResponse;
 }
 
 export function ProductServiceControllerMethods() {
   return function (constructor: Function) {
     const grpcMethods: string[] = [
+      "uploadProductImage",
+      "removeCloudinaryImage",
       "createProduct",
       "getProductById",
       "getAllProducts",
@@ -637,6 +813,10 @@ export function ProductServiceControllerMethods() {
       "getProductImages",
       "updateProductImage",
       "deleteProductImage",
+      "createHomeSection",
+      "getHomeSections",
+      "updateHomeSection",
+      "deleteHomeSection",
     ];
     for (const method of grpcMethods) {
       const descriptor: any = Reflect.getOwnPropertyDescriptor(constructor.prototype, method);

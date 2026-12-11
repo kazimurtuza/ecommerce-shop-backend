@@ -65,7 +65,7 @@ export class AttributesController {
     name: string;
     slug: string;
     input_type: string;
-    values: { id: string; attribute_id: string; value: string }[];
+    values: { id: string; attribute_id: string; value: string; metadata: unknown | null }[];
   }): ProductProto.Attribute {
     return {
       id: attribute.id,
@@ -76,6 +76,7 @@ export class AttributesController {
         id: value.id,
         attributeId: value.attribute_id,
         value: value.value,
+        metadataJson: value.metadata === null ? undefined : JSON.stringify(value.metadata),
       })),
     };
   }

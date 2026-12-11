@@ -22,7 +22,7 @@ export class AttributesController {
   }
 
   @Get()
-  getAll(): Promise<ProductProto.AttributeListResponse> {
+  getAll() {
     return this.attributesService.getAllAttributes();
   }
 

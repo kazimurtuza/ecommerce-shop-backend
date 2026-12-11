@@ -139,6 +139,7 @@ exports.Prisma.AttributeScalarFieldEnum = {
   name: 'name',
   slug: 'slug',
   input_type: 'input_type',
+  affects_image: 'affects_image',
   deleted_at: 'deleted_at'
 };
 
@@ -160,6 +161,83 @@ exports.Prisma.BrandScalarFieldEnum = {
   created_at: 'created_at',
   updated_at: 'updated_at',
   deleted_at: 'deleted_at'
+};
+
+exports.Prisma.ProductScalarFieldEnum = {
+  id: 'id',
+  name: 'name',
+  slug: 'slug',
+  description: 'description',
+  category_id: 'category_id',
+  brand_id: 'brand_id',
+  status: 'status',
+  created_at: 'created_at',
+  updated_at: 'updated_at'
+};
+
+exports.Prisma.ProductImageGroupScalarFieldEnum = {
+  id: 'id',
+  product_id: 'product_id',
+  name: 'name',
+  group_key: 'group_key',
+  is_default: 'is_default',
+  created_at: 'created_at',
+  updated_at: 'updated_at'
+};
+
+exports.Prisma.ProductImageScalarFieldEnum = {
+  id: 'id',
+  image_group_id: 'image_group_id',
+  storage_path: 'storage_path',
+  original_filename: 'original_filename',
+  is_primary: 'is_primary',
+  sort_order: 'sort_order',
+  processing_status: 'processing_status',
+  created_at: 'created_at',
+  updated_at: 'updated_at'
+};
+
+exports.Prisma.HomeSectionScalarFieldEnum = {
+  id: 'id',
+  title: 'title',
+  layout_type: 'layout_type',
+  source_type: 'source_type',
+  source_id: 'source_id',
+  item_limit: 'item_limit',
+  sort_order: 'sort_order',
+  is_active: 'is_active',
+  created_at: 'created_at',
+  updated_at: 'updated_at'
+};
+
+exports.Prisma.SectionItemScalarFieldEnum = {
+  id: 'id',
+  section_id: 'section_id',
+  product_id: 'product_id',
+  sort_order: 'sort_order'
+};
+
+exports.Prisma.ProductVariantScalarFieldEnum = {
+  id: 'id',
+  product_id: 'product_id',
+  image_group_id: 'image_group_id',
+  sku: 'sku',
+  barcode: 'barcode',
+  price: 'price',
+  sale_price: 'sale_price',
+  cost_price: 'cost_price',
+  img_link: 'img_link',
+  discount_amount: 'discount_amount',
+  is_default: 'is_default',
+  created_at: 'created_at',
+  updated_at: 'updated_at'
+};
+
+exports.Prisma.ProductVariantAttributeValueScalarFieldEnum = {
+  id: 'id',
+  variant_id: 'variant_id',
+  attribute_id: 'attribute_id',
+  attribute_value_id: 'attribute_value_id'
 };
 
 exports.Prisma.SortOrder = {
@@ -193,7 +271,14 @@ exports.Prisma.ModelName = {
   Category: 'Category',
   Attribute: 'Attribute',
   AttributeValue: 'AttributeValue',
-  Brand: 'Brand'
+  Brand: 'Brand',
+  Product: 'Product',
+  ProductImageGroup: 'ProductImageGroup',
+  ProductImage: 'ProductImage',
+  HomeSection: 'HomeSection',
+  SectionItem: 'SectionItem',
+  ProductVariant: 'ProductVariant',
+  ProductVariantAttributeValue: 'ProductVariantAttributeValue'
 };
 
 /**

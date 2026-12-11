@@ -40,9 +40,9 @@ export class CategoriesController {
   }
 
   @GrpcMethod('ProductService', 'GetAllCategories')
-  async getAllCategories(): Promise<ProductProto.CategoryListResponse> {
+  async getAllCategories(request: ProductProto.GetAllCategoriesRequest): Promise<ProductProto.CategoryListResponse> {
     try {
-      const categories = await this.categoriesService.getMainCategories();
+      const categories = await this.categoriesService.getCategories(request);
       return {
         success: true,
         categories: categories.map((category) => ({
@@ -56,14 +56,28 @@ export class CategoriesController {
           sortOrder: category.sort_order,
           createdAt: category.created_at.toISOString(),
           updatedAt: category.updated_at.toISOString(),
-          children: [],
+          children: request.includeChildren
+            ? category.children.map((child) => ({
+                id: child.id,
+                parentId: child.parent_id ?? undefined,
+                name: child.name,
+                slug: child.slug,
+                description: child.description,
+                image: child.image,
+                status: this.toProtoStatus(child.status),
+                sortOrder: child.sort_order,
+                createdAt: child.created_at.toISOString(),
+                updatedAt: child.updated_at.toISOString(),
+                children: [],
+              }))
+            : [],
         })),
       };
     } catch (error) {
       if (error instanceof RpcException) {
         throw error;
       }
-      throw new RpcException({ code: status.INTERNAL, message: 'Could not get main categories' });
+      throw new RpcException({ code: status.INTERNAL, message: 'Could not get categories' });
     }
   }
 
@@ -125,6 +139,35 @@ export class CategoriesController {
         throw error;
       }
       throw new RpcException({ code: status.INTERNAL, message: 'Could not create category' });
+    }
+  }
+
+  @GrpcMethod('ProductService', 'UpdateCategory')
+  async updateCategory(
+    request: ProductProto.UpdateCategoryRequest,
+  ): Promise<ProductProto.CategoryResponse> {
+    try {
+      const category = await this.categoriesService.update(request);
+      return {
+        success: true,
+        message: 'Category updated successfully',
+        category: {
+          id: category.id,
+          parentId: category.parent_id ?? undefined,
+          name: category.name,
+          slug: category.slug,
+          description: category.description,
+          image: category.image,
+          status: this.toProtoStatus(category.status),
+          sortOrder: category.sort_order,
+          createdAt: category.created_at.toISOString(),
+          updatedAt: category.updated_at.toISOString(),
+          children: [],
+        },
+      };
+    } catch (error) {
+      if (error instanceof RpcException) throw error;
+      throw new RpcException({ code: status.INTERNAL, message: 'Could not update category' });
     }
   }
 

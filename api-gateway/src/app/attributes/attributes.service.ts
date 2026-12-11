@@ -1,5 +1,6 @@
-import { Inject, Injectable, OnModuleInit } from '@nestjs/common';
+import { ConflictException, Inject, Injectable, OnModuleInit } from '@nestjs/common';
 import type { ClientGrpc } from '@nestjs/microservices';
+import { status } from '@grpc/grpc-js';
 import { firstValueFrom } from 'rxjs';
 import { ProductProto } from '@org/shared';
 
@@ -17,8 +18,18 @@ export class AttributesService implements OnModuleInit {
     return firstValueFrom(this.productGrpcService.createAttribute(request));
   }
 
-  getAllAttributes(): Promise<ProductProto.AttributeListResponse> {
-    return firstValueFrom(this.productGrpcService.getAllAttributes({}));
+  async getAllAttributes() {
+    const response = await firstValueFrom(this.productGrpcService.getAllAttributes({}));
+    return {
+      ...response,
+      attributes: response.attributes.map((attribute) => ({
+        ...attribute,
+        values: attribute.values.map(({ metadataJson, ...value }) => ({
+          ...value,
+          ...(metadataJson === undefined ? {} : { metadata: this.parseMetadata(metadataJson) }),
+        })),
+      })),
+    };
   }
 
   updateAttribute(request: ProductProto.UpdateAttributeRequest): Promise<ProductProto.AttributeResponse> {
@@ -31,17 +42,50 @@ export class AttributesService implements OnModuleInit {
 
   createAttributeValue(
     request: ProductProto.CreateAttributeValueRequest,
-  ): Promise<ProductProto.AttributeValueResponse> {
-    return firstValueFrom(this.productGrpcService.createAttributeValue(request));
+  ) {
+    return firstValueFrom(this.productGrpcService.createAttributeValue(request))
+      .then((response) => ({
+        ...response,
+        value: response.value && this.mapAttributeValue(response.value),
+      }))
+      .catch((error: unknown) => this.handleAttributeValueError(error));
   }
 
   updateAttributeValue(
     request: ProductProto.UpdateAttributeValueRequest,
-  ): Promise<ProductProto.AttributeValueResponse> {
-    return firstValueFrom(this.productGrpcService.updateAttributeValue(request));
+  ) {
+    return firstValueFrom(this.productGrpcService.updateAttributeValue(request))
+      .then((response) => ({
+        ...response,
+        value: response.value && this.mapAttributeValue(response.value),
+      }))
+      .catch((error: unknown) => this.handleAttributeValueError(error));
   }
 
   deleteAttributeValue(request: ProductProto.DeleteAttributeValueRequest): Promise<ProductProto.DeleteResponse> {
     return firstValueFrom(this.productGrpcService.deleteAttributeValue(request));
+  }
+
+  private mapAttributeValue({ metadataJson, ...value }: ProductProto.AttributeValue) {
+    return {
+      ...value,
+      ...(metadataJson === undefined ? {} : { metadata: this.parseMetadata(metadataJson) }),
+    };
+  }
+
+  private parseMetadata(metadataJson: string): unknown {
+    try {
+      return JSON.parse(metadataJson);
+    } catch {
+      return undefined;
+    }
+  }
+
+  private handleAttributeValueError(error: unknown): never {
+    const grpcError = error as { code?: number; details?: string; message?: string };
+    if (grpcError?.code === status.ALREADY_EXISTS) {
+      throw new ConflictException(grpcError.details ?? grpcError.message ?? 'Attribute value already exists');
+    }
+    throw error;
   }
 }

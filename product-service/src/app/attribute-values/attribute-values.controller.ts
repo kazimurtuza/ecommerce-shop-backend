@@ -13,7 +13,11 @@ export class AttributeValuesController {
     request: ProductProto.CreateAttributeValueRequest,
   ): Promise<ProductProto.AttributeValueResponse> {
     try {
-      const value = await this.attributeValuesService.create(request.attributeId, request.value);
+      const value = await this.attributeValuesService.create(
+        request.attributeId,
+        request.value,
+        request.metadataJson,
+      );
       return { success: true, message: 'Attribute value created successfully', value: this.toProto(value) };
     } catch (error) {
       this.rethrow(error, 'Could not create attribute value');
@@ -25,7 +29,7 @@ export class AttributeValuesController {
     request: ProductProto.UpdateAttributeValueRequest,
   ): Promise<ProductProto.AttributeValueResponse> {
     try {
-      const value = await this.attributeValuesService.update(request.id, request.value);
+      const value = await this.attributeValuesService.update(request.id, request.value, request.metadataJson);
       return { success: true, message: 'Attribute value updated successfully', value: this.toProto(value) };
     } catch (error) {
       this.rethrow(error, 'Could not update attribute value');
@@ -44,8 +48,18 @@ export class AttributeValuesController {
     }
   }
 
-  private toProto(value: { id: string; attribute_id: string; value: string }): ProductProto.AttributeValue {
-    return { id: value.id, attributeId: value.attribute_id, value: value.value };
+  private toProto(value: {
+    id: string;
+    attribute_id: string;
+    value: string;
+    metadata: unknown | null;
+  }): ProductProto.AttributeValue {
+    return {
+      id: value.id,
+      attributeId: value.attribute_id,
+      value: value.value,
+      metadataJson: value.metadata === null ? undefined : JSON.stringify(value.metadata),
+    };
   }
 
   private rethrow(error: unknown, fallbackMessage: string): never {

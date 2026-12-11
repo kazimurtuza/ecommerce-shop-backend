@@ -23,26 +23,39 @@ export class BrandsController {
   @GrpcMethod('ProductService', 'CreateBrand')
   async createBrand(request: ProductProto.CreateBrandRequest): Promise<ProductProto.BrandResponse> {
     try {
-      const brand = await this.brandsService.create(request.name);
+      const brand = await this.brandsService.create(request);
       return {
         success: true,
         message: 'Brand created successfully',
-        brand: {
-          id: brand.id,
-          name: brand.name,
-          slug: brand.slug,
-          logo: brand.image,
-          description: brand.description,
-          status: ProductProto.ProductStatus.PRODUCT_STATUS_ACTIVE,
-          createdAt: brand.created_at.toISOString(),
-          updatedAt: brand.updated_at.toISOString(),
-        },
+        brand: this.toProtoBrand(brand),
       };
     } catch (error) {
       if (error instanceof RpcException) {
         throw error;
       }
       throw new RpcException({ code: status.INTERNAL, message: 'Could not create brand' });
+    }
+  }
+
+  @GrpcMethod('ProductService', 'GetBrandById')
+  async getBrandById(request: ProductProto.GetBrandByIdRequest): Promise<ProductProto.BrandResponse> {
+    try {
+      const brand = await this.brandsService.getById(request.id);
+      return { success: true, message: 'Brand retrieved successfully', brand: this.toProtoBrand(brand) };
+    } catch (error) {
+      if (error instanceof RpcException) throw error;
+      throw new RpcException({ code: status.INTERNAL, message: 'Could not get brand' });
+    }
+  }
+
+  @GrpcMethod('ProductService', 'UpdateBrand')
+  async updateBrand(request: ProductProto.UpdateBrandRequest): Promise<ProductProto.BrandResponse> {
+    try {
+      const brand = await this.brandsService.update(request);
+      return { success: true, message: 'Brand updated successfully', brand: this.toProtoBrand(brand) };
+    } catch (error) {
+      if (error instanceof RpcException) throw error;
+      throw new RpcException({ code: status.INTERNAL, message: 'Could not update brand' });
     }
   }
 
@@ -76,12 +89,30 @@ export class BrandsController {
 
   private toProtoStatus(value: number): ProductProto.ProductStatus {
     switch (value) {
+      case 0:
       case 2:
+      case 3:
         return ProductProto.ProductStatus.PRODUCT_STATUS_INACTIVE;
       case 3:
         return ProductProto.ProductStatus.PRODUCT_STATUS_DRAFT;
       default:
         return ProductProto.ProductStatus.PRODUCT_STATUS_ACTIVE;
     }
+  }
+
+  private toProtoBrand(brand: {
+    id: string; name: string; slug: string; image: string; description: string;
+    status: number; created_at: Date; updated_at: Date;
+  }): ProductProto.Brand {
+    return {
+      id: brand.id,
+      name: brand.name,
+      slug: brand.slug,
+      logo: brand.image,
+      description: brand.description,
+      status: this.toProtoStatus(brand.status),
+      createdAt: brand.created_at.toISOString(),
+      updatedAt: brand.updated_at.toISOString(),
+    };
   }
 }
