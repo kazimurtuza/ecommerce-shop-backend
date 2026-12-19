@@ -6,6 +6,8 @@ import { AttributeValuesModule } from './attribute-values/attribute-values.modul
 import { BrandsModule } from './brands/brands.module';
 import { ProductsModule } from './products/products.module';
 import { HomeSectionsModule } from './home-sections/home-sections.module';
+import { TagsModule } from './tags/tags.module';
+import { UnitsModule } from './units/units.module';
 
 @Module({
   imports: [
@@ -16,6 +18,8 @@ import { HomeSectionsModule } from './home-sections/home-sections.module';
     BrandsModule,
     ProductsModule,
     HomeSectionsModule,
+    TagsModule,
+    UnitsModule,
   ],
   controllers: [],
   providers: [],

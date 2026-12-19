@@ -7,6 +7,9 @@ package product;
 
 service ProductService {
   rpc UploadProductImage (UploadProductImageRequest) returns (UploadProductImageResponse);
+  rpc UploadAndSaveProductImage (UploadProductImageRequest) returns (StoredProductImageResponse);
+  rpc DeleteStoredProductImage (DeleteStoredProductImageRequest) returns (DeleteResponse);
+  rpc SetProductImagePrimary (SetProductImagePrimaryRequest) returns (StoredProductImageResponse);
   rpc RemoveCloudinaryImage (RemoveCloudinaryImageRequest) returns (RemoveCloudinaryImageResponse);
   rpc CreateProduct (CreateProductRequest) returns (ProductResponse);
   rpc GetProductById (GetProductByIdRequest) returns (ProductResponse);
@@ -32,6 +35,18 @@ service ProductService {
   rpc UpdateBrand (UpdateBrandRequest) returns (BrandResponse);
   rpc DeleteBrand (DeleteBrandRequest) returns (DeleteResponse);
 
+  rpc CreateTag (CreateTagRequest) returns (TagResponse);
+  rpc GetTagById (GetTagByIdRequest) returns (TagResponse);
+  rpc GetAllTags (GetAllTagsRequest) returns (TagListResponse);
+  rpc UpdateTag (UpdateTagRequest) returns (TagResponse);
+  rpc DeleteTag (DeleteTagRequest) returns (DeleteResponse);
+
+  rpc CreateUnit (CreateUnitRequest) returns (UnitResponse);
+  rpc GetUnitById (GetUnitByIdRequest) returns (UnitResponse);
+  rpc GetAllUnits (GetAllUnitsRequest) returns (UnitListResponse);
+  rpc UpdateUnit (UpdateUnitRequest) returns (UnitResponse);
+  rpc DeleteUnit (DeleteUnitRequest) returns (DeleteResponse);
+
   rpc CreateAttribute (CreateAttributeRequest) returns (AttributeResponse);
   rpc GetAllAttributes (Empty) returns (AttributeListResponse);
   rpc UpdateAttribute (UpdateAttributeRequest) returns (AttributeResponse);
@@ -46,6 +61,7 @@ service ProductService {
   rpc DeleteProductImage (DeleteProductImageRequest) returns (DeleteResponse);
 
   rpc CreateHomeSection (CreateHomeSectionRequest) returns (HomeSectionResponse);
+  rpc GetHomeSection (GetHomeSectionByIdRequest) returns (HomeSectionResponse);
   rpc GetHomeSections (GetHomeSectionsRequest) returns (HomeSectionListResponse);
   rpc UpdateHomeSection (UpdateHomeSectionRequest) returns (HomeSectionResponse);
   rpc DeleteHomeSection (DeleteHomeSectionRequest) returns (DeleteResponse);
@@ -55,6 +71,7 @@ message UploadProductImageRequest {
   string filename = 1;
   string mimetype = 2;
   bytes content = 3;
+  optional bool is_primary = 4;
 }
 
 message UploadProductImageResponse {
@@ -63,6 +80,25 @@ message UploadProductImageResponse {
   string format = 3;
   int32 bytes = 4;
 }
+
+message StoredProductImage {
+  string id = 1;
+  optional string image_group_id = 2;
+  string storage_path = 3;
+  string original_filename = 4;
+  bool is_primary = 5;
+  int32 sort_order = 6;
+  string processing_status = 7;
+  string created_at = 8;
+  string updated_at = 9;
+}
+message StoredProductImageResponse {
+  bool success = 1;
+  string message = 2;
+  StoredProductImage product_image = 3;
+}
+message DeleteStoredProductImageRequest { string id = 1; }
+message SetProductImagePrimaryRequest { string id = 1; }
 
 message RemoveCloudinaryImageRequest { string public_id = 1; }
 message RemoveCloudinaryImageResponse { bool success = 1; }
@@ -90,6 +126,14 @@ message Product {
   string updated_at = 10;
   optional string category_name = 11;
   repeated ProductImageGroup image_groups = 12;
+  optional string img_url = 13;
+  optional string unit_id = 14;
+  optional string brand_name = 15;
+  optional string unit_symbol = 16;
+  repeated string tags = 17;
+  optional string img_link = 18;
+  optional string price = 19;
+  optional string variant_id = 20;
 }
 
 message CreateProductRequest {
@@ -101,6 +145,8 @@ message CreateProductRequest {
   ProductStatus status = 6;
   repeated ProductVariantInput variants = 7;
   repeated ProductImageGroupInput image_groups = 8;
+  repeated string tags = 9;
+  optional string unit_id = 10;
 }
 
 message GetProductByIdRequest {
@@ -124,6 +170,10 @@ message UpdateProductRequest {
   string category_id = 5;
   string brand_id = 6;
   ProductStatus status = 7;
+  repeated ProductVariantInput variants = 8;
+  repeated string tags = 9;
+  optional string unit_id = 10;
+  repeated ProductImageGroupInput image_groups = 11;
 }
 
 message ProductResponse {
@@ -222,11 +272,12 @@ message ProductImageGroupInput {
 }
 
 message ProductImageInput {
-  string storage_path = 1;
-  string original_filename = 2;
+  optional string storage_path = 1;
+  optional string original_filename = 2;
   bool is_primary = 3;
   int32 sort_order = 4;
   string processing_status = 5;
+  optional string product_image_id = 6;
 }
 
 message CreateProductVariantRequest {
@@ -336,6 +387,40 @@ message DeleteCategoryRequest { string id = 1; }
 message CategoryResponse { bool success = 1; string message = 2; Category category = 3; }
 message CategoryListResponse { bool success = 1; repeated Category categories = 2; }
 
+// ==================== PRODUCT TAGS ====================
+message Tag {
+  string id = 1;
+  string name = 2;
+  string slug = 3;
+  bool is_active = 4;
+  string created_at = 5;
+  string updated_at = 6;
+}
+message CreateTagRequest { string name = 1; string slug = 2; optional bool is_active = 3; }
+message GetTagByIdRequest { string id = 1; }
+message GetAllTagsRequest { optional bool is_active = 1; }
+message UpdateTagRequest { string id = 1; optional string name = 2; optional string slug = 3; optional bool is_active = 4; }
+message DeleteTagRequest { string id = 1; }
+message TagResponse { bool success = 1; string message = 2; Tag tag = 3; }
+message TagListResponse { bool success = 1; repeated Tag tags = 2; }
+
+// ==================== UNITS ====================
+message Unit {
+  string id = 1;
+  string name = 2;
+  string symbol = 3;
+  bool is_active = 4;
+  string created_at = 5;
+  string updated_at = 6;
+}
+message CreateUnitRequest { string name = 1; string symbol = 2; optional bool is_active = 3; }
+message GetUnitByIdRequest { string id = 1; }
+message GetAllUnitsRequest { optional bool is_active = 1; }
+message UpdateUnitRequest { string id = 1; optional string name = 2; optional string symbol = 3; optional bool is_active = 4; }
+message DeleteUnitRequest { string id = 1; }
+message UnitResponse { bool success = 1; string message = 2; Unit unit = 3; }
+message UnitListResponse { bool success = 1; repeated Unit units = 2; }
+
 // ==================== BRANDS ====================
 message Brand {
   string id = 1;
@@ -433,11 +518,19 @@ message ProductImageListResponse { bool success = 1; repeated ProductImage image
 message DeleteResponse { bool success = 1; string message = 2; }
 
 message HomeSectionItem {
+  reserved 7;
+  reserved "img_link";
   string id = 1;
   string section_id = 2;
   string product_id = 3;
   int32 sort_order = 4;
-  Product product = 5;
+  string variant_id = 5;
+  string name = 6;
+  string price = 8;
+  string sale_price = 9;
+  string category_name = 10;
+  string brand = 11;
+  optional string img_url = 12;
 }
 message HomeSection {
   string id = 1;
@@ -464,6 +557,7 @@ message CreateHomeSectionRequest {
   repeated HomeSectionItemInput items = 8;
 }
 message GetHomeSectionsRequest { bool active_only = 1; }
+message GetHomeSectionByIdRequest { string id = 1; }
 message UpdateHomeSectionRequest {
   string id = 1;
   optional string title = 2;

@@ -1,4 +1,4 @@
-import { Controller } from '@nestjs/common';
+import { Controller, Logger } from '@nestjs/common';
 import { status } from '@grpc/grpc-js';
 import { GrpcMethod, RpcException } from '@nestjs/microservices';
 import { ProductProto } from '@org/shared';
@@ -7,6 +7,8 @@ import { CloudinaryService } from './cloudinary.service';
 
 @Controller()
 export class ProductsController {
+  private readonly logger = new Logger(ProductsController.name);
+
   constructor(
     private readonly productsService: ProductsService,
     private readonly cloudinaryService: CloudinaryService,
@@ -33,6 +35,85 @@ export class ProductsController {
     }
   }
 
+  @GrpcMethod('ProductService', 'UploadAndSaveProductImage')
+  async uploadAndSaveProductImage(request: ProductProto.UploadProductImageRequest): Promise<ProductProto.StoredProductImageResponse> {
+    let uploaded: { secure_url: string; public_id: string } | undefined;
+    try {
+      uploaded = await this.cloudinaryService.uploadProductImage(request.filename, request.mimetype, request.content);
+      const image = await this.productsService.createStandaloneImage({
+        storage_path: uploaded.secure_url,
+        original_filename: request.filename,
+        is_primary: request.isPrimary ?? false,
+      });
+      return {
+        success: true,
+        message: 'Product image uploaded and saved successfully',
+        productImage: {
+          id: image.id,
+          imageGroupId: image.image_group_id ?? undefined,
+          storagePath: image.storage_path,
+          originalFilename: image.original_filename,
+          isPrimary: image.is_primary,
+          sortOrder: image.sort_order,
+          processingStatus: image.processing_status,
+          createdAt: image.created_at.toISOString(),
+          updatedAt: image.updated_at.toISOString(),
+        },
+      };
+    } catch (error) {
+      if (uploaded) {
+        try {
+          await this.cloudinaryService.deleteProductImage(uploaded.public_id);
+        } catch (cleanupError) {
+          this.logger.error('Could not clean up image after database save failed', cleanupError instanceof Error ? cleanupError.stack : String(cleanupError));
+        }
+      }
+      if (error instanceof RpcException) throw error;
+      this.logger.error('Could not upload and save product image', error instanceof Error ? error.stack : String(error));
+      throw new RpcException({ code: status.INTERNAL, message: 'Could not upload and save product image' });
+    }
+  }
+
+  @GrpcMethod('ProductService', 'DeleteStoredProductImage')
+  async deleteStoredProductImage(request: ProductProto.DeleteStoredProductImageRequest): Promise<ProductProto.DeleteResponse> {
+    try {
+      const image = await this.productsService.getProductImageById(request.id);
+      await this.cloudinaryService.deleteProductImageByUrl(image.storage_path);
+      await this.productsService.deleteProductImageById(request.id);
+      return { success: true, message: 'Product image deleted successfully' };
+    } catch (error) {
+      if (error instanceof RpcException) throw error;
+      this.logger.error('Could not delete product image', error instanceof Error ? error.stack : String(error));
+      throw new RpcException({ code: status.INTERNAL, message: 'Could not delete product image' });
+    }
+  }
+
+  @GrpcMethod('ProductService', 'SetProductImagePrimary')
+  async setProductImagePrimary(request: ProductProto.SetProductImagePrimaryRequest): Promise<ProductProto.StoredProductImageResponse> {
+    try {
+      const image = await this.productsService.setProductImagePrimary(request.id);
+      return {
+        success: true,
+        message: 'Primary product image updated successfully',
+        productImage: {
+          id: image.id,
+          imageGroupId: image.image_group_id ?? undefined,
+          storagePath: image.storage_path,
+          originalFilename: image.original_filename,
+          isPrimary: image.is_primary,
+          sortOrder: image.sort_order,
+          processingStatus: image.processing_status,
+          createdAt: image.created_at.toISOString(),
+          updatedAt: image.updated_at.toISOString(),
+        },
+      };
+    } catch (error) {
+      if (error instanceof RpcException) throw error;
+      this.logger.error('Could not set primary product image', error instanceof Error ? error.stack : String(error));
+      throw new RpcException({ code: status.INTERNAL, message: 'Could not set primary product image' });
+    }
+  }
+
   @GrpcMethod('ProductService', 'RemoveCloudinaryImage')
   async removeCloudinaryImage(request: ProductProto.RemoveCloudinaryImageRequest): Promise<ProductProto.RemoveCloudinaryImageResponse> {
     await this.cloudinaryService.deleteProductImage(request.publicId);
@@ -46,7 +127,23 @@ export class ProductsController {
       return { success: true, message: 'Product created successfully', product: this.toProtoProduct(product) };
     } catch (error) {
       if (error instanceof RpcException) throw error;
+      this.logger.error(
+        'Failed to create product',
+        error instanceof Error ? error.stack : String(error),
+      );
       throw new RpcException({ code: status.INTERNAL, message: 'Could not create product' });
+    }
+  }
+
+  @GrpcMethod('ProductService', 'UpdateProduct')
+  async updateProduct(request: ProductProto.UpdateProductRequest): Promise<ProductProto.ProductResponse> {
+    try {
+      const product = await this.productsService.update(request);
+      return { success: true, message: 'Product updated successfully', product: this.toProtoProduct(product) };
+    } catch (error) {
+      if (error instanceof RpcException) throw error;
+      this.logger.error('Failed to update product', error instanceof Error ? error.stack : String(error));
+      throw new RpcException({ code: status.INTERNAL, message: 'Could not update product' });
     }
   }
 
@@ -74,13 +171,21 @@ export class ProductsController {
       };
     } catch (error) {
       if (error instanceof RpcException) throw error;
+      this.logger.error(
+        'Failed to get products',
+        error instanceof Error ? error.stack : String(error),
+      );
       throw new RpcException({ code: status.INTERNAL, message: 'Could not get products' });
     }
   }
 
   private toProtoProduct(product: {
-    id: string; name: string; slug: string; description: string; category_id: string; brand_id: string | null;
+    id: string; name: string; slug: string; description: string; img_url: string | null; category_id: string; brand_id: string | null; unit_id: string | null;
+    category?: { name: string };
+    brand?: { name: string } | null;
+    unit?: { symbol: string } | null;
     status: number; created_at: Date; updated_at: Date;
+    tags?: Array<{ tag_id: string }>;
     image_groups: Array<{
       id: string; product_id: string; name: string; group_key: string; is_default: boolean;
       created_at: Date; updated_at: Date;
@@ -104,8 +209,14 @@ export class ProductsController {
       name: product.name,
       slug: product.slug,
       description: product.description,
+      imgUrl: product.img_url ?? undefined,
       categoryId: product.category_id,
+      categoryName: product.category?.name,
       brandId: product.brand_id ?? '',
+      brandName: product.brand?.name,
+      unitId: product.unit_id ?? undefined,
+      unitSymbol: product.unit?.symbol,
+      tags: product.tags?.map((tag) => tag.tag_id) ?? [],
       status: this.toProtoStatus(product.status),
       variants: product.variants.map((variant) => this.toProtoVariant(variant)),
       imageGroups: product.image_groups.map((group) => ({

@@ -27,8 +27,21 @@ export class HomeSectionsService implements OnModuleInit {
     }));
   }
 
-  list(activeOnly: boolean): Promise<ProductProto.HomeSectionListResponse> {
-    return firstValueFrom(this.productService.getHomeSections({ activeOnly }));
+  async list(activeOnly: boolean): Promise<{
+    success: boolean;
+    sections: Array<Pick<ProductProto.HomeSection, 'title' | 'layoutType' | 'items'>>;
+  }> {
+    const response = await firstValueFrom(this.productService.getHomeSections({ activeOnly }));
+    return {
+      success: response.success,
+      sections: [...response.sections]
+        .sort((a, b) => a.sortOrder - b.sortOrder)
+        .map(({ title, layoutType, items }) => ({ title, layoutType, items })),
+    };
+  }
+
+  getById(id: string): Promise<ProductProto.HomeSectionResponse> {
+    return firstValueFrom(this.productService.getHomeSection({ id }));
   }
 
   update(id: string, dto: UpdateHomeSectionDto) {

@@ -85,7 +85,7 @@ export class BrandService {
         : {}),
     };
 
-    const [brands, total] = await this.prisma.$transaction([
+    const [brands, total] = await Promise.all([
       this.prisma.brand.findMany({
         where,
         orderBy: { name: 'asc' },

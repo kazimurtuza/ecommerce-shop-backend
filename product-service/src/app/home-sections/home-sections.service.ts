@@ -28,6 +28,7 @@ export class HomeSectionsService {
               product: {
                 include: {
                   category: { select: { name: true } },
+                  brand: { select: { name: true } },
                   variants: {
                     include: { attribute_values: { include: { attribute: true, attribute_value: true } } },
                   },
@@ -53,6 +54,7 @@ export class HomeSectionsService {
             product: {
               include: {
                 category: { select: { name: true } },
+                brand: { select: { name: true } },
                 variants: {
                   where: { is_default: true },
                   include: { attribute_values: { include: { attribute: true, attribute_value: true } } },
@@ -68,6 +70,37 @@ export class HomeSectionsService {
       ...section,
       items: section.items.slice(0, section.item_limit),
     }));
+  }
+
+  async getById(id: string) {
+    if (!id?.trim()) throw new RpcException({ code: status.INVALID_ARGUMENT, message: 'id is required' });
+    const section = await this.prisma.homeSection.findUnique({
+      where: { id },
+      include: {
+        items: {
+          where: { product: { status: 1 } },
+          orderBy: { sort_order: 'asc' },
+          include: {
+            product: {
+              include: {
+                category: { select: { name: true } },
+                brand: { select: { name: true } },
+                variants: {
+                  where: { is_default: true },
+                  include: {
+                    attribute_values: {
+                      include: { attribute: true, attribute_value: true },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+    if (!section) throw new RpcException({ code: status.NOT_FOUND, message: 'Home section not found' });
+    return { ...section, items: section.items.slice(0, section.item_limit) };
   }
 
   async update(dto: ProductProto.UpdateHomeSectionRequest) {
@@ -92,7 +125,32 @@ export class HomeSectionsService {
             await tx.sectionItem.createMany({ data: dto.items.map((item) => ({ section_id: dto.id, product_id: item.productId, sort_order: item.sortOrder })) });
           }
         }
-        return tx.homeSection.update({ where: { id: dto.id }, data: patch, include: { items: { orderBy: { sort_order: 'asc' } } } });
+        return tx.homeSection.update({
+          where: { id: dto.id },
+          data: patch,
+          include: {
+            items: {
+              where: { product: { status: 1 } },
+              orderBy: { sort_order: 'asc' },
+              include: {
+                product: {
+                  include: {
+                    category: { select: { name: true } },
+                    brand: { select: { name: true } },
+                    variants: {
+                      where: { is_default: true },
+                      include: {
+                        attribute_values: {
+                          include: { attribute: true, attribute_value: true },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        });
       });
     } catch (error) { this.throwDatabaseError(error); }
   }

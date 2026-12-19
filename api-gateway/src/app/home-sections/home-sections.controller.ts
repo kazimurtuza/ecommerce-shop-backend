@@ -24,6 +24,12 @@ export class HomeSectionsController {
     return this.homeSectionsService.list(activeOnly === 'true');
   }
 
+  @Get(':id')
+  getById(@Param('id') id: string): Promise<ProductProto.HomeSectionResponse> {
+    if (!id?.trim()) throw new BadRequestException('id is required');
+    return this.homeSectionsService.getById(id);
+  }
+
   @Patch(':id')
   update(
     @Param('id') id: string,

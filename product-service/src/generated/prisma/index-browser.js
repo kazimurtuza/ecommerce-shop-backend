@@ -168,8 +168,10 @@ exports.Prisma.ProductScalarFieldEnum = {
   name: 'name',
   slug: 'slug',
   description: 'description',
+  img_url: 'img_url',
   category_id: 'category_id',
   brand_id: 'brand_id',
+  unit_id: 'unit_id',
   status: 'status',
   created_at: 'created_at',
   updated_at: 'updated_at'
@@ -215,6 +217,33 @@ exports.Prisma.SectionItemScalarFieldEnum = {
   section_id: 'section_id',
   product_id: 'product_id',
   sort_order: 'sort_order'
+};
+
+exports.Prisma.TagScalarFieldEnum = {
+  id: 'id',
+  name: 'name',
+  slug: 'slug',
+  is_active: 'is_active',
+  created_at: 'created_at',
+  updated_at: 'updated_at',
+  deleted_at: 'deleted_at'
+};
+
+exports.Prisma.UnitScalarFieldEnum = {
+  id: 'id',
+  name: 'name',
+  symbol: 'symbol',
+  is_active: 'is_active',
+  created_at: 'created_at',
+  updated_at: 'updated_at',
+  deleted_at: 'deleted_at'
+};
+
+exports.Prisma.ProductTagScalarFieldEnum = {
+  id: 'id',
+  product_id: 'product_id',
+  tag_id: 'tag_id',
+  name: 'name'
 };
 
 exports.Prisma.ProductVariantScalarFieldEnum = {
@@ -277,6 +306,9 @@ exports.Prisma.ModelName = {
   ProductImage: 'ProductImage',
   HomeSection: 'HomeSection',
   SectionItem: 'SectionItem',
+  Tag: 'Tag',
+  Unit: 'Unit',
+  ProductTag: 'ProductTag',
   ProductVariant: 'ProductVariant',
   ProductVariantAttributeValue: 'ProductVariantAttributeValue'
 };

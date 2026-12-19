@@ -14,18 +14,92 @@ export class ProductsService implements OnModuleInit {
     this.productGrpcService = this.client.getService<ProductProto.ProductServiceClient>('ProductService');
   }
 
-  async create(
-    dto: CreateProductDto,
-    files: Array<{ fieldname: string; originalname: string; mimetype: string; buffer: Buffer }> = [],
-  ): Promise<ProductProto.ProductResponse> {
-    const filesByKey = new Map<string, (typeof files)[number]>();
-    for (const file of files) {
-      if (!/^[A-Za-z0-9_-]{1,64}$/.test(file.fieldname) || filesByKey.has(file.fieldname)) {
-        throw new BadRequestException('Image file fields must use unique upload keys (letters, numbers, _ or -)');
-      }
-      filesByKey.set(file.fieldname, file);
-    }
+  async list(query: {
+    page: number;
+    limit: number;
+    search: string;
+    categoryId: string;
+    brandId: string;
+    status: 'all' | 'draft' | 'active' | 'inactive';
+  }) {
+    const statusMap = {
+      all: ProductProto.ProductStatus.PRODUCT_STATUS_UNSPECIFIED,
+      draft: ProductProto.ProductStatus.PRODUCT_STATUS_DRAFT,
+      active: ProductProto.ProductStatus.PRODUCT_STATUS_ACTIVE,
+      inactive: ProductProto.ProductStatus.PRODUCT_STATUS_INACTIVE,
+    };
+    const result = await firstValueFrom(this.productGrpcService.getAllProducts({
+      ...query,
+      status: statusMap[query.status],
+    }));
+    return {
+      success: result.success,
+      products: result.products.map((product) => ({
+        id: product.id,
+        name: product.name,
+        slug: product.slug,
+        category_id: product.categoryId,
+        category_name: product.categoryName ?? null,
+        brand_id: product.brandId,
+        brand_name: product.brandName ?? null,
+        unit_id: product.unitId ?? null,
+        unit_symbol: product.unitSymbol ?? null,
+        img_url: product.imgUrl ?? null,
+        total_variants: product.variants.length,
+      })),
+      total: result.total,
+      page: result.page,
+      limit: result.limit,
+    };
+  }
+
+  async getById(id: string): Promise<ProductProto.ProductResponse> {
+    return firstValueFrom(this.productGrpcService.getProductById({ id }));
+  }
+
+  async update(id: string, dto: CreateProductDto): Promise<ProductProto.ProductResponse> {
+    return firstValueFrom(this.productGrpcService.updateProduct({
+      id,
+      name: dto.name!.trim(),
+      slug: dto.slug!.trim(),
+      description: dto.description ?? '',
+      categoryId: dto.categoryId!.trim(),
+      brandId: dto.brandId?.trim() ?? '',
+      unitId: dto.unitId?.trim() ?? '',
+      status: this.toProtoStatus(dto.status),
+      tags: dto.tags ?? [],
+      imageGroups: (dto.imageGroups ?? []).map((group) => ({
+        name: group.name ?? '',
+        groupKey: group.groupKey ?? '',
+        isDefault: group.isDefault ?? false,
+        images: (group.images ?? []).map((image) => ({
+          productImageId: image.productImageId?.trim() ?? '',
+          isPrimary: image.isPrimary ?? false,
+          sortOrder: image.sortOrder ?? 0,
+          processingStatus: image.processingStatus ?? 'pending',
+        })),
+      })),
+      variants: dto.variants.map((variant) => ({
+        sku: variant.sku ?? '',
+        barcode: variant.barcode ?? '',
+        price: variant.price ?? '',
+        salePrice: variant.salePrice ?? '',
+        costPrice: variant.costPrice ?? '',
+        imgLink: variant.imgLink?.trim() || '',
+        discountAmount: variant.discountAmount ?? '',
+        isDefault: variant.isDefault ?? false,
+        imageGroupKey: variant.imageGroupKey ?? '',
+        attributes: (variant.attributes ?? []).map((attribute) => ({
+          attributeId: attribute.attributeId ?? '',
+          attributeValueId: attribute.attributeValueId ?? '',
+        })),
+      })),
+    }));
+  }
+
+  async create(dto: CreateProductDto): Promise<ProductProto.ProductResponse> {
     const groupKeys = new Set<string>();
+    const productImageIds = new Set<string>();
     for (const group of dto.imageGroups ?? []) {
       if (!group.groupKey || groupKeys.has(group.groupKey)) throw new BadRequestException('Image group keys must be present and unique');
       groupKeys.add(group.groupKey);
@@ -33,90 +107,75 @@ export class ProductsService implements OnModuleInit {
       if ((group.images?.length ?? 0) > 0 && primaryCount !== 1) {
         throw new BadRequestException(`Image group "${group.groupKey}" must have exactly one primary image`);
       }
+      for (const image of group.images ?? []) {
+        const id = image.productImageId?.trim();
+        if (!id || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+          throw new BadRequestException('Each image requires a valid productImageId from the image upload API');
+        }
+        if (productImageIds.has(id)) throw new BadRequestException(`Product image "${id}" is listed more than once`);
+        productImageIds.add(id);
+      }
     }
     const defaultGroups = (dto.imageGroups ?? []).filter((group) => group.isDefault);
     if ((dto.imageGroups?.length ?? 0) > 0 && defaultGroups.length !== 1) {
       throw new BadRequestException('Exactly one image group must be marked as default');
     }
 
-    const uploaded: ProductProto.UploadProductImageResponse[] = [];
-    try {
-      const imageGroups: ProductProto.ProductImageGroupInput[] = [];
-      const primaryUrlByGroup = new Map<string, string>();
-      for (const group of dto.imageGroups ?? []) {
-        const images: ProductProto.ProductImageInput[] = [];
-        for (const image of group.images ?? []) {
-          let storagePath = image.storagePath ?? '';
-          let originalFilename = image.originalFilename ?? '';
-          if (image.uploadKey) {
-            const file = filesByKey.get(image.uploadKey);
-            if (!file) throw new BadRequestException(`Missing image file for uploadKey "${image.uploadKey}"`);
-            filesByKey.delete(image.uploadKey);
-            const result = await firstValueFrom(this.productGrpcService.uploadProductImage({
-              filename: file.originalname,
-              mimetype: file.mimetype,
-              content: file.buffer,
-            }));
-            uploaded.push(result);
-            storagePath = result.secureUrl;
-            originalFilename = file.originalname;
-          }
-          if (!storagePath || !originalFilename) throw new BadRequestException('Each image requires an uploadKey or an existing storagePath and originalFilename');
-          images.push({
-            storagePath,
-            originalFilename,
-            isPrimary: image.isPrimary ?? false,
-            sortOrder: image.sortOrder ?? 0,
-            processingStatus: image.processingStatus ?? 'pending',
-          });
-          if (image.isPrimary) primaryUrlByGroup.set(group.groupKey ?? '', storagePath);
-        }
-        imageGroups.push({
-          name: group.name ?? '', groupKey: group.groupKey ?? '', isDefault: group.isDefault ?? false, images,
-        });
-      }
-      if (filesByKey.size) throw new BadRequestException(`Unmatched image file field: ${filesByKey.keys().next().value ?? ''}`);
-
-      const request: ProductProto.CreateProductRequest = {
-        name: dto.name!.trim(),
-        slug: dto.slug!.trim(),
-        description: dto.description ?? '',
-        categoryId: dto.categoryId!.trim(),
-        brandId: dto.brandId?.trim() ?? '',
-        status: this.toProtoStatus(dto.status),
-        variants: dto.variants.map((variant) => ({
-          sku: variant.sku ?? '',
-          barcode: variant.barcode ?? '',
-          price: variant.price ?? '',
-          salePrice: variant.salePrice ?? '',
-          costPrice: variant.costPrice ?? '',
-          imgLink: variant.imageGroupKey ? primaryUrlByGroup.get(variant.imageGroupKey) ?? '' : variant.imgLink ?? '',
-          discountAmount: variant.discountAmount ?? '',
-          isDefault: variant.isDefault ?? false,
-          imageGroupKey: variant.imageGroupKey ?? '',
-          attributes: (variant.attributes ?? []).map((attribute) => ({
-            attributeId: attribute.attributeId ?? '',
-            attributeValueId: attribute.attributeValueId ?? '',
-          })),
+    const imageGroups: ProductProto.ProductImageGroupInput[] = (dto.imageGroups ?? []).map((group) => ({
+      name: group.name ?? '',
+      groupKey: group.groupKey ?? '',
+      isDefault: group.isDefault ?? false,
+      images: (group.images ?? []).map((image) => ({
+        productImageId: image.productImageId!.trim(),
+        isPrimary: image.isPrimary ?? false,
+        sortOrder: image.sortOrder ?? 0,
+        processingStatus: image.processingStatus ?? 'pending',
+      })),
+    }));
+    const request: ProductProto.CreateProductRequest = {
+      name: dto.name!.trim(),
+      slug: dto.slug!.trim(),
+      description: dto.description ?? '',
+      categoryId: dto.categoryId!.trim(),
+      brandId: dto.brandId?.trim() ?? '',
+      unitId: dto.unitId?.trim() ?? '',
+      tags: dto.tags ?? [],
+      status: this.toProtoStatus(dto.status),
+      variants: dto.variants.map((variant) => ({
+        sku: variant.sku ?? '',
+        barcode: variant.barcode ?? '',
+        price: variant.price ?? '',
+        salePrice: variant.salePrice ?? '',
+        costPrice: variant.costPrice ?? '',
+        imgLink: variant.imgLink?.trim() || '',
+        discountAmount: variant.discountAmount ?? '',
+        isDefault: variant.isDefault ?? false,
+        imageGroupKey: variant.imageGroupKey ?? '',
+        attributes: (variant.attributes ?? []).map((attribute) => ({
+          attributeId: attribute.attributeId ?? '',
+          attributeValueId: attribute.attributeValueId ?? '',
         })),
-        imageGroups,
-      };
-      return await firstValueFrom(this.productGrpcService.createProduct(request));
-    } catch (error) {
-      await Promise.all(uploaded.map(async ({ publicId }) => {
-        try { await firstValueFrom(this.productGrpcService.removeCloudinaryImage({ publicId })); }
-        catch (cleanupError) { console.error(`Could not clean up Cloudinary image ${publicId}`, cleanupError); }
-      }));
-      throw error;
-    }
+      })),
+      imageGroups,
+    };
+    return firstValueFrom(this.productGrpcService.createProduct(request));
   }
 
-  uploadImage(file: { originalname: string; mimetype: string; buffer: Buffer }): Promise<ProductProto.UploadProductImageResponse> {
-    return firstValueFrom(this.productGrpcService.uploadProductImage({
+  uploadImage(file: { originalname: string; mimetype: string; buffer: Buffer }, isPrimary = false): Promise<ProductProto.StoredProductImageResponse> {
+    return firstValueFrom(this.productGrpcService.uploadAndSaveProductImage({
       filename: file.originalname,
       mimetype: file.mimetype,
       content: file.buffer,
+      isPrimary,
     }));
+  }
+
+  deleteImage(id: string): Promise<ProductProto.DeleteResponse> {
+    return firstValueFrom(this.productGrpcService.deleteStoredProductImage({ id }));
+  }
+
+  setPrimaryImage(id: string): Promise<ProductProto.StoredProductImageResponse> {
+    return firstValueFrom(this.productGrpcService.setProductImagePrimary({ id }));
   }
 
   private toProtoStatus(value?: ProductStatusInput): ProductProto.ProductStatus {

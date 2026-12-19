@@ -17,11 +17,10 @@ export interface CreateProductVariantDto {
 }
 
 export interface CreateProductImageDto {
-  /** Multipart file field name. The corresponding file is uploaded during product creation. */
-  uploadKey?: string;
-  /** Kept for existing clients that already uploaded an image. */
-  storagePath?: string;
+  /** ID returned by POST /products/images/upload. */
+  productImageId?: string;
   originalFilename?: string;
+  imageUrl?: string;
   isPrimary?: boolean;
   sortOrder?: number;
   processingStatus?: string;
@@ -40,6 +39,8 @@ export interface CreateProductDto {
   description?: string;
   categoryId?: string;
   brandId?: string;
+  unitId?: string;
+  tags?: string[];
   status?: ProductStatusInput;
   variants: CreateProductVariantDto[];
   imageGroups?: CreateProductImageGroupDto[];

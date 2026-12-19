@@ -75,20 +75,25 @@ model Product {
   name        String
   slug        String           @unique
   description String           @default("")
+  img_url     String?
   category_id String           @db.Uuid
   brand_id    String?          @db.Uuid
+  unit_id     String?          @db.Uuid
   /// 1 = ACTIVE, 2 = INACTIVE, 3 = DRAFT
   status      Int              @default(1)
   created_at  DateTime         @default(now())
   updated_at  DateTime         @updatedAt
   category    Category         @relation(fields: [category_id], references: [id], onDelete: Restrict)
   brand       Brand?            @relation(fields: [brand_id], references: [id], onDelete: Restrict)
+  unit        Unit?             @relation(fields: [unit_id], references: [id], onDelete: Restrict)
   variants    ProductVariant[]
   image_groups ProductImageGroup[]
   section_items SectionItem[]
+  tags        ProductTag[]
 
   @@index([category_id])
   @@index([brand_id])
+  @@index([unit_id])
   @@index([status])
   @@map("products")
 }
@@ -112,7 +117,7 @@ model ProductImageGroup {
 
 model ProductImage {
   id                String           @id @default(uuid()) @db.Uuid
-  image_group_id    String           @db.Uuid
+  image_group_id    String?          @db.Uuid
   storage_path      String
   original_filename String
   is_primary        Boolean          @default(false)
@@ -120,7 +125,7 @@ model ProductImage {
   processing_status String           @default("pending")
   created_at        DateTime         @default(now())
   updated_at        DateTime         @updatedAt
-  image_group       ProductImageGroup @relation(fields: [image_group_id], references: [id], onDelete: Cascade)
+  image_group       ProductImageGroup? @relation(fields: [image_group_id], references: [id], onDelete: Cascade)
 
   @@index([image_group_id, sort_order])
   @@map("product_images")
@@ -155,6 +160,46 @@ model SectionItem {
   @@index([section_id, sort_order])
   @@index([product_id])
   @@map("section_items")
+}
+
+model Tag {
+  id           String       @id @default(uuid()) @db.Uuid
+  name         String
+  slug         String       @unique
+  is_active    Boolean      @default(true)
+  created_at   DateTime     @default(now())
+  updated_at   DateTime     @updatedAt
+  deleted_at   DateTime?
+  product_tags ProductTag[]
+
+  @@map("tags")
+}
+
+model Unit {
+  id         String    @id @default(uuid()) @db.Uuid
+  name       String    @unique
+  symbol     String    @unique
+  is_active  Boolean   @default(true)
+  created_at DateTime  @default(now())
+  updated_at DateTime  @updatedAt
+  deleted_at DateTime?
+  products   Product[]
+
+  @@index([is_active, deleted_at])
+  @@map("units")
+}
+
+model ProductTag {
+  id         String  @id @default(uuid()) @db.Uuid
+  product_id String  @db.Uuid
+  tag_id     String  @db.Uuid
+  name       String
+  product    Product @relation(fields: [product_id], references: [id], onDelete: Cascade)
+  tag        Tag     @relation(fields: [tag_id], references: [id], onDelete: Cascade)
+
+  @@unique([product_id, tag_id])
+  @@index([tag_id])
+  @@map("product_tags")
 }
 
 model ProductVariant {

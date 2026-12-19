@@ -82,4 +82,29 @@ export class CloudinaryService {
       throw new RpcException({ code: status.UNAVAILABLE, message: payload.error?.message ?? 'Could not delete Cloudinary image' });
     }
   }
+
+  async deleteProductImageByUrl(storagePath: string): Promise<void> {
+    let url: URL;
+    try {
+      url = new URL(storagePath);
+    } catch {
+      throw new RpcException({ code: status.INVALID_ARGUMENT, message: 'Product image has an invalid storage URL' });
+    }
+    if (url.hostname !== 'res.cloudinary.com') {
+      throw new RpcException({ code: status.INVALID_ARGUMENT, message: 'Product image is not stored in Cloudinary' });
+    }
+    const segments = url.pathname.split('/').filter(Boolean);
+    const uploadIndex = segments.indexOf('upload');
+    if (uploadIndex < 0) {
+      throw new RpcException({ code: status.INVALID_ARGUMENT, message: 'Product image has an invalid Cloudinary URL' });
+    }
+    const versionIndex = segments.findIndex((segment, index) => index > uploadIndex && /^v\d+$/.test(segment));
+    const publicIdSegments = segments.slice(versionIndex >= 0 ? versionIndex + 1 : uploadIndex + 1);
+    if (!publicIdSegments.length) {
+      throw new RpcException({ code: status.INVALID_ARGUMENT, message: 'Could not read Cloudinary public ID from product image URL' });
+    }
+    const last = publicIdSegments[publicIdSegments.length - 1];
+    publicIdSegments[publicIdSegments.length - 1] = last.replace(/\.[^.]+$/, '');
+    await this.deleteProductImage(decodeURIComponent(publicIdSegments.join('/')));
+  }
 }

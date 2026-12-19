@@ -20,6 +20,7 @@ export interface UploadProductImageRequest {
   filename: string;
   mimetype: string;
   content: Uint8Array;
+  isPrimary?: boolean | undefined;
 }
 
 export interface UploadProductImageResponse {
@@ -27,6 +28,32 @@ export interface UploadProductImageResponse {
   publicId: string;
   format: string;
   bytes: number;
+}
+
+export interface StoredProductImage {
+  id: string;
+  imageGroupId?: string | undefined;
+  storagePath: string;
+  originalFilename: string;
+  isPrimary: boolean;
+  sortOrder: number;
+  processingStatus: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StoredProductImageResponse {
+  success: boolean;
+  message: string;
+  productImage: StoredProductImage | undefined;
+}
+
+export interface DeleteStoredProductImageRequest {
+  id: string;
+}
+
+export interface SetProductImagePrimaryRequest {
+  id: string;
 }
 
 export interface RemoveCloudinaryImageRequest {
@@ -51,6 +78,14 @@ export interface Product {
   updatedAt: string;
   categoryName?: string | undefined;
   imageGroups: ProductImageGroup[];
+  imgUrl?: string | undefined;
+  unitId?: string | undefined;
+  brandName?: string | undefined;
+  unitSymbol?: string | undefined;
+  tags: string[];
+  imgLink?: string | undefined;
+  price?: string | undefined;
+  variantId?: string | undefined;
 }
 
 export interface CreateProductRequest {
@@ -62,6 +97,8 @@ export interface CreateProductRequest {
   status: ProductStatus;
   variants: ProductVariantInput[];
   imageGroups: ProductImageGroupInput[];
+  tags: string[];
+  unitId?: string | undefined;
 }
 
 export interface GetProductByIdRequest {
@@ -85,6 +122,10 @@ export interface UpdateProductRequest {
   categoryId: string;
   brandId: string;
   status: ProductStatus;
+  variants: ProductVariantInput[];
+  tags: string[];
+  unitId?: string | undefined;
+  imageGroups: ProductImageGroupInput[];
 }
 
 export interface ProductResponse {
@@ -181,11 +222,12 @@ export interface ProductImageGroupInput {
 }
 
 export interface ProductImageInput {
-  storagePath: string;
-  originalFilename: string;
+  storagePath?: string | undefined;
+  originalFilename?: string | undefined;
   isPrimary: boolean;
   sortOrder: number;
   processingStatus: string;
+  productImageId?: string | undefined;
 }
 
 export interface CreateProductVariantRequest {
@@ -309,6 +351,98 @@ export interface CategoryResponse {
 export interface CategoryListResponse {
   success: boolean;
   categories: Category[];
+}
+
+/** ==================== PRODUCT TAGS ==================== */
+export interface Tag {
+  id: string;
+  name: string;
+  slug: string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateTagRequest {
+  name: string;
+  slug: string;
+  isActive?: boolean | undefined;
+}
+
+export interface GetTagByIdRequest {
+  id: string;
+}
+
+export interface GetAllTagsRequest {
+  isActive?: boolean | undefined;
+}
+
+export interface UpdateTagRequest {
+  id: string;
+  name?: string | undefined;
+  slug?: string | undefined;
+  isActive?: boolean | undefined;
+}
+
+export interface DeleteTagRequest {
+  id: string;
+}
+
+export interface TagResponse {
+  success: boolean;
+  message: string;
+  tag: Tag | undefined;
+}
+
+export interface TagListResponse {
+  success: boolean;
+  tags: Tag[];
+}
+
+/** ==================== UNITS ==================== */
+export interface Unit {
+  id: string;
+  name: string;
+  symbol: string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateUnitRequest {
+  name: string;
+  symbol: string;
+  isActive?: boolean | undefined;
+}
+
+export interface GetUnitByIdRequest {
+  id: string;
+}
+
+export interface GetAllUnitsRequest {
+  isActive?: boolean | undefined;
+}
+
+export interface UpdateUnitRequest {
+  id: string;
+  name?: string | undefined;
+  symbol?: string | undefined;
+  isActive?: boolean | undefined;
+}
+
+export interface DeleteUnitRequest {
+  id: string;
+}
+
+export interface UnitResponse {
+  success: boolean;
+  message: string;
+  unit: Unit | undefined;
+}
+
+export interface UnitListResponse {
+  success: boolean;
+  units: Unit[];
 }
 
 /** ==================== BRANDS ==================== */
@@ -493,7 +627,13 @@ export interface HomeSectionItem {
   sectionId: string;
   productId: string;
   sortOrder: number;
-  product: Product | undefined;
+  variantId: string;
+  name: string;
+  price: string;
+  salePrice: string;
+  categoryName: string;
+  brand: string;
+  imgUrl?: string | undefined;
 }
 
 export interface HomeSection {
@@ -530,6 +670,10 @@ export interface GetHomeSectionsRequest {
   activeOnly: boolean;
 }
 
+export interface GetHomeSectionByIdRequest {
+  id: string;
+}
+
 export interface UpdateHomeSectionRequest {
   id: string;
   title?: string | undefined;
@@ -563,6 +707,12 @@ export interface Empty {
 
 export interface ProductServiceClient {
   uploadProductImage(request: UploadProductImageRequest): Observable<UploadProductImageResponse>;
+
+  uploadAndSaveProductImage(request: UploadProductImageRequest): Observable<StoredProductImageResponse>;
+
+  deleteStoredProductImage(request: DeleteStoredProductImageRequest): Observable<DeleteResponse>;
+
+  setProductImagePrimary(request: SetProductImagePrimaryRequest): Observable<StoredProductImageResponse>;
 
   removeCloudinaryImage(request: RemoveCloudinaryImageRequest): Observable<RemoveCloudinaryImageResponse>;
 
@@ -606,6 +756,26 @@ export interface ProductServiceClient {
 
   deleteBrand(request: DeleteBrandRequest): Observable<DeleteResponse>;
 
+  createTag(request: CreateTagRequest): Observable<TagResponse>;
+
+  getTagById(request: GetTagByIdRequest): Observable<TagResponse>;
+
+  getAllTags(request: GetAllTagsRequest): Observable<TagListResponse>;
+
+  updateTag(request: UpdateTagRequest): Observable<TagResponse>;
+
+  deleteTag(request: DeleteTagRequest): Observable<DeleteResponse>;
+
+  createUnit(request: CreateUnitRequest): Observable<UnitResponse>;
+
+  getUnitById(request: GetUnitByIdRequest): Observable<UnitResponse>;
+
+  getAllUnits(request: GetAllUnitsRequest): Observable<UnitListResponse>;
+
+  updateUnit(request: UpdateUnitRequest): Observable<UnitResponse>;
+
+  deleteUnit(request: DeleteUnitRequest): Observable<DeleteResponse>;
+
   createAttribute(request: CreateAttributeRequest): Observable<AttributeResponse>;
 
   getAllAttributes(request: Empty): Observable<AttributeListResponse>;
@@ -630,6 +800,8 @@ export interface ProductServiceClient {
 
   createHomeSection(request: CreateHomeSectionRequest): Observable<HomeSectionResponse>;
 
+  getHomeSection(request: GetHomeSectionByIdRequest): Observable<HomeSectionResponse>;
+
   getHomeSections(request: GetHomeSectionsRequest): Observable<HomeSectionListResponse>;
 
   updateHomeSection(request: UpdateHomeSectionRequest): Observable<HomeSectionResponse>;
@@ -641,6 +813,18 @@ export interface ProductServiceController {
   uploadProductImage(
     request: UploadProductImageRequest,
   ): Promise<UploadProductImageResponse> | Observable<UploadProductImageResponse> | UploadProductImageResponse;
+
+  uploadAndSaveProductImage(
+    request: UploadProductImageRequest,
+  ): Promise<StoredProductImageResponse> | Observable<StoredProductImageResponse> | StoredProductImageResponse;
+
+  deleteStoredProductImage(
+    request: DeleteStoredProductImageRequest,
+  ): Promise<DeleteResponse> | Observable<DeleteResponse> | DeleteResponse;
+
+  setProductImagePrimary(
+    request: SetProductImagePrimaryRequest,
+  ): Promise<StoredProductImageResponse> | Observable<StoredProductImageResponse> | StoredProductImageResponse;
 
   removeCloudinaryImage(
     request: RemoveCloudinaryImageRequest,
@@ -716,6 +900,26 @@ export interface ProductServiceController {
 
   deleteBrand(request: DeleteBrandRequest): Promise<DeleteResponse> | Observable<DeleteResponse> | DeleteResponse;
 
+  createTag(request: CreateTagRequest): Promise<TagResponse> | Observable<TagResponse> | TagResponse;
+
+  getTagById(request: GetTagByIdRequest): Promise<TagResponse> | Observable<TagResponse> | TagResponse;
+
+  getAllTags(request: GetAllTagsRequest): Promise<TagListResponse> | Observable<TagListResponse> | TagListResponse;
+
+  updateTag(request: UpdateTagRequest): Promise<TagResponse> | Observable<TagResponse> | TagResponse;
+
+  deleteTag(request: DeleteTagRequest): Promise<DeleteResponse> | Observable<DeleteResponse> | DeleteResponse;
+
+  createUnit(request: CreateUnitRequest): Promise<UnitResponse> | Observable<UnitResponse> | UnitResponse;
+
+  getUnitById(request: GetUnitByIdRequest): Promise<UnitResponse> | Observable<UnitResponse> | UnitResponse;
+
+  getAllUnits(request: GetAllUnitsRequest): Promise<UnitListResponse> | Observable<UnitListResponse> | UnitListResponse;
+
+  updateUnit(request: UpdateUnitRequest): Promise<UnitResponse> | Observable<UnitResponse> | UnitResponse;
+
+  deleteUnit(request: DeleteUnitRequest): Promise<DeleteResponse> | Observable<DeleteResponse> | DeleteResponse;
+
   createAttribute(
     request: CreateAttributeRequest,
   ): Promise<AttributeResponse> | Observable<AttributeResponse> | AttributeResponse;
@@ -764,6 +968,10 @@ export interface ProductServiceController {
     request: CreateHomeSectionRequest,
   ): Promise<HomeSectionResponse> | Observable<HomeSectionResponse> | HomeSectionResponse;
 
+  getHomeSection(
+    request: GetHomeSectionByIdRequest,
+  ): Promise<HomeSectionResponse> | Observable<HomeSectionResponse> | HomeSectionResponse;
+
   getHomeSections(
     request: GetHomeSectionsRequest,
   ): Promise<HomeSectionListResponse> | Observable<HomeSectionListResponse> | HomeSectionListResponse;
@@ -781,6 +989,9 @@ export function ProductServiceControllerMethods() {
   return function (constructor: Function) {
     const grpcMethods: string[] = [
       "uploadProductImage",
+      "uploadAndSaveProductImage",
+      "deleteStoredProductImage",
+      "setProductImagePrimary",
       "removeCloudinaryImage",
       "createProduct",
       "getProductById",
@@ -802,6 +1013,16 @@ export function ProductServiceControllerMethods() {
       "getAllBrands",
       "updateBrand",
       "deleteBrand",
+      "createTag",
+      "getTagById",
+      "getAllTags",
+      "updateTag",
+      "deleteTag",
+      "createUnit",
+      "getUnitById",
+      "getAllUnits",
+      "updateUnit",
+      "deleteUnit",
       "createAttribute",
       "getAllAttributes",
       "updateAttribute",
@@ -814,6 +1035,7 @@ export function ProductServiceControllerMethods() {
       "updateProductImage",
       "deleteProductImage",
       "createHomeSection",
+      "getHomeSection",
       "getHomeSections",
       "updateHomeSection",
       "deleteHomeSection",

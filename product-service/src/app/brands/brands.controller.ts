@@ -1,4 +1,4 @@
-import { Controller } from '@nestjs/common';
+import { Controller, Logger } from '@nestjs/common';
 import { status } from '@grpc/grpc-js';
 import { GrpcMethod, RpcException } from '@nestjs/microservices';
 import { ProductProto } from '@org/shared';
@@ -6,6 +6,8 @@ import { BrandService } from './brands.service';
 
 @Controller()
 export class BrandsController {
+  private readonly logger = new Logger(BrandsController.name);
+
   constructor(private readonly brandsService: BrandService) {}
 
   @GrpcMethod('ProductService', 'DeleteBrand')
@@ -83,6 +85,10 @@ export class BrandsController {
       if (error instanceof RpcException) {
         throw error;
       }
+      this.logger.error(
+        'Failed to get brands',
+        error instanceof Error ? error.stack : String(error),
+      );
       throw new RpcException({ code: status.INTERNAL, message: 'Could not get brands' });
     }
   }
